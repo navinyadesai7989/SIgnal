@@ -1,103 +1,84 @@
-README.md — Audio Signal Recovery using Signal Processing
-🕸️ Problem Statement
+# Signal Recovery Report — corrupted.wav
 
-An audio signal was transmitted through a noisy and distorted channel, resulting in a corrupted waveform. The objective was to recover the original signal using signal processing techniques such as FFT analysis, filtering, and demodulation.
+## Tools Used
+- Python 3 · NumPy · SciPy · Matplotlib
 
-The challenge required understanding the transformations applied to the signal and reversing them step-by-step.
+---
 
-🧠 Approach Overview
+## Stage 1 — Understanding What We Received
 
-The recovery process was divided into four stages:
+**Observation:** The file is a 16-bit mono WAV at 44 100 Hz, 2.276 s long.
 
-Signal Inspection (Time & Frequency Domain)
-Frequency Shift Correction (Demodulation)
-Noise Removal (Filtering)
-Phase Correction
-⚙️ Tools Used
-Python
-NumPy
-SciPy
-Matplotlib
-📊 Stage 1 — Understanding the Signal
-The corrupted signal was loaded and converted to floating-point format.
-FFT was computed to analyze frequency distribution.
-🔍 Observation:
-The signal energy was not in the expected 0–4000 Hz range.
-Instead, it was shifted to a higher frequency band.
-📌 Inference:
+**Time domain (Plot 1):** The waveform oscillates between ±32 767 — a full-range signal, not silence and not clipped.  
+No obvious silence gaps or anomalies are visible in the time domain alone.
 
-The signal was modulated (frequency shifted) during transmission.
+**FFT (Plot 2):** This is where things become clear immediately:
 
-📡 Stage 2 — Demodulation
+| Band | Energy fraction |
+|------|----------------|
+| 0 – 4 000 Hz  | 4.8 % |
+| 4 000 – 10 000 Hz | **72.8 %** |
+| 10 000 – 22 050 Hz | 21.4 % |
 
-To bring the signal back to baseband, we multiplied it by a cosine wave:
+Normal speech energy sits almost entirely in 0 – 4 000 Hz.  
+Here the bulk of the energy is **shifted up** to 4 000 – 10 000 Hz.
 
-𝑥
-(
-𝑡
-)
-⋅
-cos
-⁡
-(
-2
-𝜋
-𝑓
-𝑐
-𝑡
-)
-x(t)⋅cos(2πf
-c
-	​
+Five sharp, narrow spikes stand out above the noise floor:
 
-t)
+| Spike (Hz) | Magnitude |
+|-----------|----------|
+| 3 200 | −11 dB |
+| 6 100 | −14 dB |
+| **7 300** | **0 dB** (dominant) |
+| 9 500 | −16 dB |
+| 13 800 | −5 dB |
 
-Where:
+**Conclusion:** The signal has been AM-modulated onto a carrier — and tonal sinusoids have been added.
 
-𝑓
-𝑐
-=
-7300
- 
-Hz
-f
-c
-	​
+---
 
-=7300Hz (identified from FFT)
+## Stage 2 — Frequency Shift: AM Demodulation
 
-Then, a low-pass filter (cutoff = 4000 Hz) was applied.
+**What happened:** The original speech was modulated onto a carrier tone using DSB-AM (Double-Sideband Amplitude Modulation). The carrier is the dominant spike at **7 300 Hz** (0 dB, strongest peak). Under DSB-AM, a speech band of 0 – 4 000 Hz appears mirrored around fc:
 
-🔍 Result:
-Signal energy moved back to the speech range
-FFT showed correct distribution but with unwanted spikes
-🧹 Stage 3 — Noise Removal
+- Lower sideband: 7 300 − 4 000 = **3 300 Hz** up to 7 300 Hz  
+- Upper sideband: 7 300 Hz up to 7 300 + 4 000 = **11 300 Hz**  
 
-FFT revealed sharp narrow peaks at:
+This matches the observed 4 000 – 10 000 Hz energy concentration.
 
-1200 Hz
-2200 Hz
+The spurious peaks at 3 200, 6 100, 9 500, 13 800 Hz are the **tonal sinusoids also modulated** by the same carrier (they appear at fc ± f_tone):
 
-These are not typical of natural speech and indicate interference.
+- 7 300 − 4 100 = 3 200 Hz ✓  
+- 7 300 − 1 200 = 6 100 Hz ✓  
+- 7 300 + 2 200 = 9 500 Hz ✓  
+- 7 300 + 6 500 = 13 800 Hz ✓  
 
-🔧 Solution:
+**Technique:** Coherent demodulation — multiply the signal by cos(2π · 7300 · t), then apply an 8th-order Butterworth low-pass filter at 4 500 Hz.
 
-Applied notch filters at these frequencies.
+    demod = data × cos(2π · fc · t)        # shift spectrum down by fc
+    demod = LPF(demod, cutoff=4500 Hz)     # retain only the baseband
 
-🔍 Result:
-Cleaned spectrum
-Noise significantly reduced
-Signal became more intelligible
-⚠️ Stage 4 — Phase Correction
+After this step, **98.8 %** of the signal energy is in the 0 – 4 000 Hz speech band.
 
-Even after filtering, the audio sounded slightly distorted.
+**Intermediate plots (Plot 3a–c):** show the corrupted FFT, the intermediate post-multiplication spectrum (symmetric lobes at ±fc and baseband), and the final demodulated FFT with clean speech content at 0 – 4 kHz.
 
-🔍 Insight:
+---
 
-A signal consists of:
+## Stage 3 — Tonal Spur Removal
 
-Amplitude
-Frequency
-Phase
+**Observation (Plot 4a):** After demodulation, three sharp tones remain in the speech band:
 
-Incorrect demodulation can introduce phase distortion.
+| Spur (Hz) | Prominence |
+|-----------|-----------|
+| 1 200 | 75 dB |
+| 2 200 | 69 dB |
+| 4 100 | 88 dB |
+
+These originate from sinusoidal tones at 1 200, 2 200, and 4 100 Hz added to the original signal **before** AM modulation (confirmed by back-calculation: 7 300 − 6 100 = 1 200; 9 500 − 7 300 = 2 200; 7 300 − 3 200 = 4 100 Hz).
+
+A fourth tone at 6 500 Hz (→ 13 800 Hz in the modulated domain) was removed by the 4 500 Hz LP filter in Stage 2.
+
+**Technique:** Narrow IIR notch filters (Q = 35) applied with zero-phase filtfilt at each spur frequency.  
+Q = 35 provides a very narrow notch (~20 Hz wide at −3 dB), preserving adjacent speech harmonics.
+
+**Plot 4b:** shows the cleaned FFT — all three spikes are suppressed to the noise floor.
