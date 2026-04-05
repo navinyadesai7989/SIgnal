@@ -53,10 +53,6 @@ The spurious peaks at 3 200, 6 100, 9 500, 13 800 Hz are the **tonal sinusoids a
 - 7 300 + 2 200 = 9 500 Hz ✓  
 - 7 300 + 6 500 = 13 800 Hz ✓  
 
-**Technique:** Coherent demodulation — multiply the signal by cos(2π · 7300 · t), then apply an 8th-order Butterworth low-pass filter at 4 500 Hz.
-
-    demod = data × cos(2π · fc · t)        # shift spectrum down by fc
-    demod = LPF(demod, cutoff=4500 Hz)     # retain only the baseband
 
 After this step, **98.8 %** of the signal energy is in the 0 – 4 000 Hz speech band.
 
@@ -64,8 +60,7 @@ After this step, **98.8 %** of the signal energy is in the 0 – 4 000 Hz speech
 
 ---
 
-## Stage 3 — Tonal Spur Removal
-
+## Stage 3 — 
 **Observation (Plot 4a):** After demodulation, three sharp tones remain in the speech band:
 
 | Spur (Hz) | Prominence |
