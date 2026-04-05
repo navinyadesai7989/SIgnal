@@ -74,11 +74,4 @@ After this step, **98.8 %** of the signal energy is in the 0 – 4 000 Hz speech
 | 2 200 | 69 dB |
 | 4 100 | 88 dB |
 
-These originate from sinusoidal tones at 1 200, 2 200, and 4 100 Hz added to the original signal **before** AM modulation (confirmed by back-calculation: 7 300 − 6 100 = 1 200; 9 500 − 7 300 = 2 200; 7 300 − 3 200 = 4 100 Hz).
 
-A fourth tone at 6 500 Hz (→ 13 800 Hz in the modulated domain) was removed by the 4 500 Hz LP filter in Stage 2.
-
-**Technique:** Narrow IIR notch filters (Q = 35) applied with zero-phase filtfilt at each spur frequency.  
-Q = 35 provides a very narrow notch (~20 Hz wide at −3 dB), preserving adjacent speech harmonics.
-
-**Plot 4b:** shows the cleaned FFT — all three spikes are suppressed to the noise floor.
